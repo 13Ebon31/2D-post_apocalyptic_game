@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pocket Survivor — Inventory Mockup</title>
+<style>
+    body /* No text-selection */
+        {
+            -webkit-user-select: none; /* Chrome/Safari */
+            -moz-user-select: none; /* Firefox */
+            -ms-user-select: none; /* IE10+ */
+            user-select: none; /* Стандартный синтаксис */
+        }
+  :root{
+    --bg:#111;           /* экранный фон */
+    --panel:#122326;     /* тёмная панель */
+    --frame:#2f4b4b;
+    --slot:#1a2626;
+    --accent:#7be3c0;    /* мятный */
+    --accent2:#ffd24a;   /* жёлтый (монеты/счетчики) */
+    --danger:#ff7b7b;    /* здоровье */
+    --energy:#f2c94c;    /* энергия */
+    --hunger:#c12ed4;    /* еда */
+    --water:#6bd6ff;    /* вода */
+    --muted:#98a6a6;     /* неактивный текст */
+    --pixel-font: "Courier New", monospace;
+  }
+  /* контейнер - имитируем телефон (максимальная ширина) */
+  html,body{height:100%;margin:0;background:#0b1111;display:flex;align-items:center;justify-content:center;font-family:var(--pixel-font);-webkit-font-smoothing:none;}
+
+/* основной экран, ориентирован под вертикальное устройство */
+  .phone {
+    width: 375px;               /* можно подставить вашу ширину */
+    height: auto;
+    background: linear-gradient(#0a1111,#0a1414);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.8);
+    padding: 10px;
+    box-sizing: border-box;
+    
+    display:flex;
+    flex-direction:column;
+    color: #dff7f0;
+  }
+
+  /* верхняя панель: время, заголовок и правые иконки */
+  .top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding: 6px 10px;
+    position:relative;
+  }
+  .time {
+    font-size:20px;
+    color:#80f0e0;
+    letter-spacing:0.5px;
+  }
+  .title {
+    position:absolute;
+    left:0; right:0;
+    text-align:center;
+    font-size:20px;
+    font-weight:700;
+    color:#ffffff;
+    text-transform:uppercase;
+    letter-spacing:2px;
+    pointer-events:none;
+  }
+  .icons {
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .icon-box {
+    width:28px;height:18px;border:2px solid rgba(255,255,255,.12);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted)
+  }
+
+  /* основной рабочий блок (панель инвентаря) */
+  .panel {
+    background:linear-gradient(#0d1717,#071010);
+    margin: 6px 0;
+    border: 6px solid var(--frame);
+    border-radius:6px;
+    padding:14px;
+    box-shadow: inset 0 -6px 12px rgba(0,0,0,.5);
+    flex:1; /* растягивается */
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  /* верхняя зона панели: аватар и слоты */
+  .upper {
+    display:grid;
+    grid-template-columns: 1fr 140px;
+    gap:12px;
+    align-items:start;
+  }
+
+  /* левый столб: слот-аватар и ближайшие слоты окружения */
+  .avatar-wrap {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+  }
+  .avatar-area {
+    width: 140px;
+    height:140px;
+    background: linear-gradient(#173033,#0f2424);
+    border: 3px solid rgba(125,220,200,.12);
+    box-shadow: inset 0 0 0 4px rgba(0,0,0,.4);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:rgba(220,255,240,.9);
+    font-size:26px;
+  }
+  .equip-grid {
+    display:grid;
+    grid-template-columns: repeat(3,40px);
+    gap:10px;
+    margin-top:4px;
+  }
+  .equip-slot {
+    width:40px;height:40px;border:2px solid rgba(124,220,200,.18);
+    background:var(--slot);
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);
+    border-radius:6px;
+  }
+
+  /* правый столб: параметры, рюкзак, оружие */
+  .right-info {
+    display:flex;
+    flex-direction:column;
+    padding:15% 0% 0% 0%;
+    gap:20px;
+    align-items:stretch;
+  }
+  .stat-box {
+    border:2px solid rgba(255,255,255,.06);
+    padding:3px 6px;
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-size:13px;
+    background:linear-gradient(#0f2020,#071110);
+  }
+  .small-slot {
+    padding:5px 10px;border:2px solid rgba(255,255,255,.06);
+    border-radius:6px;background:var(--slot);display:flex;align-items:center;justify-content:center;
+    font-size:12px;color:var(--muted)
+  }
+
+  /* имя персонажа */
+  .char-name {
+    text-align:center;
+    font-size:18px;
+    margin-top:4px;
+    color:#e8fff7;
+    letter-spacing:1px;
+  }
+
+  /* индикатор чек/монет/кол-во слотов */
+  .meta-row {
+    display:flex;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+    margin-top:6px;
+  }
+  .meta-item {
+    border:2px solid rgba(255,255,255,.06);
+    padding:4px 8px;border-radius:6px;font-size:13px;background:#0e1a1a;color:var(--muted);
+  }
+  .meta-item .value { color:var(--accent); margin-left:6px; font-weight:700;}
+
+  /* сетка инвентаря */
+  .inventory-grid {
+    display:grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap:8px;
+    padding:6px;
+    margin-top:6px;
+    flex:1 1 auto;
+    align-content:start;
+  }
+  .slot {
+    background:linear-gradient(#0b1717,#051111);
+    border:2px solid rgba(255,255,255,.04);
+    height:50px;
+    width: 50px;
+    border-radius:6px;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--muted);
+    font-size:12px;
+    position:relative;
+  }
+  .slot.highlight {
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(123,227,192,.06) inset;
+  }
+
+  /* нижняя панель с ресурсами и кнопкой CRAFT */
+  .lower-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-top:8px;
+  }
+  .resources {
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .res {
+    display:flex;flex-direction:column;align-items:flex-start;font-size:12px;
+    min-width:74px;
+  }
+  .res .label { font-size:11px;color:var(--muted); }
+  .res .bar {
+    width:120px;height:12px;margin-top:4px;border-radius:3px;background:rgba(255,255,255,.03);overflow:hidden;
+    border:1px solid rgba(0,0,0,.4);
+  }
+  .bar .fill { height:100%; width:60%; background:linear-gradient(90deg,var(--danger),#b43d3d);}
+  .bar.energy .fill{ background: linear-gradient(90deg,var(--energy),#d0a723);}
+  .bar.hunger .fill{ background: linear-gradient(90deg,var(--hunger),#972ed4);}
+  .bar.water .fill{ background: linear-gradient(90deg,var(--water),#2ea5d4);}
+
+  .craft {
+    border:2px solid rgba(255,255,255,.06);
+    padding:8px 12px;border-radius:6px;background:linear-gradient(#123,#0c1b1b);
+    font-weight:700;color:var(--accent);text-transform:uppercase;
+  }
+
+  /* низ — панель иконок (navigation) */
+  .nav {
+    margin-top:8px;
+    display:grid;
+    grid-template-columns: repeat(5,1fr);
+    gap:8px;
+  }
+  .nav .btn {
+    height:60px;border-radius:8px;background:linear-gradient(#172a29,#071313);
+    border:2px solid rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center;color:var(--muted);
+    font-size:14px;
+  }
+
+  /* мелкие подписи внизу */
+  .footer {
+    margin-top:6px;
+    display:flex;justify-content:space-between;font-size:11px;color:var(--muted);
+  }
+
+  /* адаптация под меньшие экраны */
+  @media (max-width:420px){
+    .phone{width:360px;height:780px;}
+  }
+</style>
+</head>
+<body>
+  <div class="phone" role="application" aria-label="Inventory UI mockup">
+    <div class="top">
+      <div class="time">12:57</div>
+      <div class="title">INVENTORY</div>
+      <div class="icons">
+        <div class="icon-box" title="mail">✉</div>
+        <div class="icon-box" title="battery">▮▮</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="upper">
+        <!-- ЛЕВАЯ ЧАСТЬ: аватар + экипировка -->
+        <div class="avatar-wrap">
+          <div style="display:flex;gap:10px;">
+            <!-- <div class="equip-slot">☣</div>
+            <div class="equip-slot">♥</div>
+            <div class="equip-slot">🎒</div> -->
+          </div>
+
+          <div class="avatar-area" aria-hidden="true">AVATAR</div>
+
+          <div class="equip-grid" aria-hidden="true">
+            <div class="equip-slot">🔫</div>
+            <div class="equip-slot">🧥</div>
+            <div class="equip-slot">🎒</div>
+          </div>
+
+          <div class="char-name">Aleksanenkov</div>
+        </div>
+
+        <!-- ПРАВАЯ ЧАСТЬ: статус/рюкзак/оружие -->
+        <div class="right-info">
+          <div class="stat-box">
+            <div>WEAPON</div>
+            <div class="small-slot">3-6</div>
+          </div>
+
+          <div class="stat-box">
+            <div>RAD PROTECT</div>
+            <div class="small-slot">0</div>
+          </div>
+
+          <div class="stat-box">
+            <div>DMG PROTECT</div>
+            <div class="small-slot">0</div>
+          </div>
+
+          <div class="stat-box">
+            <div>BACKPACK</div>
+            <div class="small-slot">6/50</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- МЕТА-ИНФО -->
+      <div class="meta-row" aria-hidden="true">
+        <div class="meta-item">☑ <span class="value">5</span></div>
+        <div class="meta-item">₽ <span class="value">2,407</span></div>
+        <div class="meta-item">⚙ <span class="value">81</span></div>
+        <div class="meta-item">⚙ <span class="value">22</span></div>
+      </div>
+      <!-- НИЖНЯЯ ЧАСТЬ: ресурсы и кнопка CRAFT -->
+      <div class="lower-row">
+        <div class="resources">
+          <div class="res">
+            <div class="label">Health <strong style="color:var(--danger)">95/100</strong></div>
+            <div class="bar"><div class="fill" style="width:95%"></div></div>
+          </div>
+
+          <div class="res">
+            <div class="label">Energy <strong style="color:var(--energy)">59/115</strong></div>
+            <div class="bar energy"><div class="fill" style="width:92%"></div></div>
+          </div>
+          </div>
+          <div class="resources">
+            <div class="res">
+            <div class="label">Hunger <strong style="color:#a816eb">65/100</strong></div>
+            <div class="bar hunger"><div class="fill" style="width:95%"></div></div>
+          </div>
+          
+          <div class="res">
+            <div class="label">Hydration <strong style="color:#4fd1ff">85/100</strong></div>
+            <div class="bar water"><div class="fill" style="width:85%"></div></div>
+          </div>
+          </div>
+          
+
+          <!--<div class="res" style="min-width:50px;">
+            <div class="label">Coins</div>
+            <div style="font-weight:700;color:var(--accent2);">0</div>
+          </div>-->
+        </div>
+
+      <!-- СЕТКА ИНВЕНТАРЯ (6 колонок как в скрине) -->
+      <div class="inventory-grid" role="list" aria-label="Inventory slots">
+        <!-- пустые слоты -->
+        <!-- создадим 30 слотов (6x5) для заполнения -->
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+        <div class="slot"></div>
+      </div>
+
+      <!-- НИЗ — кнопки навигации -->
+    <div style="margin-top:8px;">
+      <div class="nav" role="navigation" aria-label="bottom navigation">
+        <div class="btn">Log</div>
+        <div class="btn">Bag</div>
+        <div class="btn">Map</div>
+        <div class="btn">Scale</div>
+        <div class="btn">Help</div>
+      </div>
+
+      <div class="footer">
+        <div>Pioneer.easy</div>
+        <div>version 1.5.0</div>
+      </div>
+    </div>
+      </div>
+    </div> <!-- panel -->
+
+
+  </div>
+</body>
+</html>
