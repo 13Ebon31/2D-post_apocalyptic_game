@@ -2,6 +2,8 @@
 
 Mobile survival game on Phaser 3 with UI inventory
 
+You can try it here: https://13ebon31.github.io/2D-post_apocalyptic_game/
+
 ----
 Controls:
 
