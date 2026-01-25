@@ -43,6 +43,13 @@ const AccessorySubType = {
     BACKPACK: 'backpack'
 };
 
+// Подтипы обвесов оружия (для будущего использования)
+const WeaponAttachmentSubType = {
+    BARREL: 'barrel',
+    SIGHT: 'sight',
+    STOCK: 'stock'
+};
+
 // Базовый класс предмета
 class Item {
     constructor(config) {
@@ -91,7 +98,15 @@ class Item {
             case ItemType.ARMOR:
                 return this.subType; // helmet/vest/gloves/pants/boots/jacket
             case ItemType.ACCESSORY:
-                // Упростим: кладем в accessory1, если занято — accessory2
+                // Определяем слот в зависимости от подтипа
+                if (this.subType === AccessorySubType.BACKPACK) {
+                    return 'backpack';
+                } else if (this.subType === AccessorySubType.RADIO) {
+                    return 'radio';
+                } else if (this.subType === AccessorySubType.POUCH) {
+                    return 'pouches';
+                }
+                // По умолчанию - accessory1
                 return 'accessory1';
             default:
                 return null;
@@ -99,9 +114,35 @@ class Item {
     }
 
     // Использовать предмет
-    use(player) {
+    use(playerStats) {
         if (this.type === ItemType.CONSUMABLE) {
-            // Логика использования расходника
+            // Применяем все эффекты предмета
+            if (this.effects && this.effects.length > 0) {
+                for (let effect of this.effects) {
+                    switch(effect.type) {
+                        case 'heal':
+                            if (playerStats && playerStats.heal) {
+                                playerStats.heal(effect.value);
+                            }
+                            break;
+                        case 'hunger':
+                            if (playerStats && playerStats.restoreHunger) {
+                                playerStats.restoreHunger(effect.value);
+                            }
+                            break;
+                        case 'hydration':
+                            if (playerStats && playerStats.restoreHydration) {
+                                playerStats.restoreHydration(effect.value);
+                            }
+                            break;
+                        case 'energy':
+                            if (playerStats && playerStats.restoreEnergy) {
+                                playerStats.restoreEnergy(effect.value);
+                            }
+                            break;
+                    }
+                }
+            }
             return true;
         }
         return false;
@@ -255,6 +296,21 @@ class ItemManager {
             maxStack: 10,
             effects: [
                 { type: 'hunger', value: 30 }
+            ]
+        }));
+
+        this.registerItem(new Item({
+            id: 'water_1',
+            name: 'Bottle of Water',
+            description: 'Бутылка чистой воды. Восстанавливает гидратацию.',
+            type: ItemType.CONSUMABLE,
+            subType: 'drink',
+            rarity: 'COMMON',
+            icon: '💧',
+            stackable: true,
+            maxStack: 10,
+            effects: [
+                { type: 'hydration', value: 40 }
             ]
         }));
     }

@@ -13,6 +13,14 @@ class InventoryMechanics {
         
         // Callback для обновления UI
         this.onInventoryChange = null;
+        
+        // Ссылка на показатели игрока
+        this.playerStats = null;
+    }
+
+    // Установить ссылку на показатели игрока
+    setPlayerStats(playerStats) {
+        this.playerStats = playerStats;
     }
 
     // Установить callback для обновления UI
@@ -177,15 +185,18 @@ class InventoryMechanics {
         const equipSlot = slot.item.getEquipSlot();
         if (!equipSlot) return false;
 
+        // Сохраняем ссылку на предмет до экипировки
+        const itemToEquip = slot.item;
+        
         // делегируем в Inventory логику выбора accessory1/2
         const success = this.inventory.equipItem(slotIndex);
         if (!success) return false;
         
-        console.log(`Equipped: ${slot.item.name}`);
+        console.log(`Equipped: ${itemToEquip.name}`);
         
-        // Уведомляем UI об изменении
+        // Уведомляем UI об изменении - важно вызвать после успешной экипировки
         if (this.onInventoryChange) {
-            this.onInventoryChange('equip', slotIndex, slot.item);
+            this.onInventoryChange('equip', slotIndex, itemToEquip);
         }
         
         return true;
@@ -221,13 +232,13 @@ class InventoryMechanics {
         const item = slot.item;
         
         if (item.type === 'consumable') {
-            // Используем расходник
-            if (item.use()) {
+            // Используем расходник - передаем playerStats для применения эффектов
+            if (item.use(this.playerStats)) {
                 slot.removeItem(1);
                 
                 console.log(`Used: ${item.name}`);
                 
-                // Уведомляем UI об изменении
+                // Уведомляем UI об изменении (включая обновление health bars)
                 if (this.onInventoryChange) {
                     this.onInventoryChange('use', slotIndex, item);
                 }

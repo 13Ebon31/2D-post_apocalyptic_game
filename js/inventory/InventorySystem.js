@@ -138,13 +138,23 @@ class Inventory {
         this.size = size;
         this.slots = [];
         this.equipment = {
+            // Оружие и обвесы
             weapon: null,
+            weapon_barrel: null,
+            weapon_sight: null,
+            weapon_stock: null,
+            // Одежда
             helmet: null,
+            torso: null,
             vest: null,
             gloves: null,
             pants: null,
             boots: null,
             jacket: null,
+            // Аксессуары
+            backpack: null,
+            pouches: null,
+            radio: null,
             accessory1: null,
             accessory2: null
         };
@@ -309,13 +319,23 @@ class Inventory {
         // Очищаем текущий инвентарь
         this.slots.forEach(slot => slot.clear());
         this.equipment = {
+            // Оружие и обвесы
             weapon: null,
+            weapon_barrel: null,
+            weapon_sight: null,
+            weapon_stock: null,
+            // Одежда
             helmet: null,
+            torso: null,
             vest: null,
             gloves: null,
             pants: null,
             boots: null,
             jacket: null,
+            // Аксессуары
+            backpack: null,
+            pouches: null,
+            radio: null,
             accessory1: null,
             accessory2: null
         };

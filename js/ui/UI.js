@@ -1,8 +1,45 @@
+// Класс для хранения показателей игрока
+class PlayerStats {
+    constructor() {
+        this.health = { current: 95, max: 100 };
+        this.hunger = { current: 65, max: 100 };
+        this.hydration = { current: 85, max: 100 };
+        this.energy = { current: 59, max: 115 };
+    }
+
+    // Восстановить здоровье
+    heal(amount) {
+        this.health.current = Math.min(this.health.current + amount, this.health.max);
+        return true;
+    }
+
+    // Восстановить голод
+    restoreHunger(amount) {
+        this.hunger.current = Math.min(this.hunger.current + amount, this.hunger.max);
+        return true;
+    }
+
+    // Восстановить воду
+    restoreHydration(amount) {
+        this.hydration.current = Math.min(this.hydration.current + amount, this.hydration.max);
+        return true;
+    }
+
+    // Восстановить энергию
+    restoreEnergy(amount) {
+        this.energy.current = Math.min(this.energy.current + amount, this.energy.max);
+        return true;
+    }
+}
+
 class GameUI {
     constructor(scene) {
         this.scene = scene;
         this.uiLayer = document.getElementById('ui-layer');
         this.currentTime = '12:57';
+
+        // Показатели игрока
+        this.playerStats = new PlayerStats();
 
         // Инвентарь / предметы
         this.itemManager = new ItemSystem.ItemManager();
@@ -12,11 +49,21 @@ class GameUI {
         // DOM ссылки
         this.inventoryGridElement = null;
         this.equipSlotsElements = {};
+        this.healthBarsRefs = {}; // Ссылки на элементы health bars
+        this.equipmentPopups = {}; // Попапы для экипировки
+        this.currentOpenPopup = null; // Текущий открытый попап
+
+        // Передаем playerStats в InventoryMechanics
+        this.inventoryMechanics.setPlayerStats(this.playerStats);
 
         // Коллбек обновления UI из механик
         this.inventoryMechanics.setInventoryChangeCallback((type, payloadA, payloadB) => {
             this.refreshInventoryGrid();
             this.refreshEquipmentPanel();
+            // Обновляем health bars при использовании предметов
+            if (type === 'use') {
+                this.refreshHealthBars();
+            }
         });
     }
 
@@ -232,7 +279,8 @@ class GameUI {
                 border-radius: 6px;
             `;
             this.equipSlotsElements[key] = slot;
-            this.attachTouchHandlersToEquipSlot(slot, key);
+            // Обработчик для открытия попапа при клике
+            this.attachPopupHandlersToEquipSlot(slot, key);
             equipGrid.appendChild(slot);
         });
 
@@ -419,39 +467,39 @@ class GameUI {
             width: 100%;
         `;
 
-        // Создаем полоски здоровья
+        // Создаем полоски здоровья на основе реальных показателей
         const healthBars = [
             { 
                 label: 'Health', 
-                current: 95, 
-                max: 100, 
+                key: 'health',
                 color: GameConfig.colors.danger,
                 gradient: `linear-gradient(90deg, ${GameConfig.colors.danger}, #ff5252)`
             },
             { 
                 label: 'Hunger', 
-                current: 65, 
-                max: 100, 
+                key: 'hunger',
                 color: '#a816eb',
                 gradient: `linear-gradient(90deg, #a816eb, #8a2be2)`
             },
             { 
                 label: 'Energy', 
-                current: 59, 
-                max: 115, 
+                key: 'energy',
                 color: GameConfig.colors.energy,
                 gradient: `linear-gradient(90deg, ${GameConfig.colors.energy}, #ffd700)`
             },
             { 
                 label: 'Hydration', 
-                current: 85, 
-                max: 100, 
+                key: 'hydration',
                 color: '#4fd1ff',
                 gradient: `linear-gradient(90deg, #4fd1ff, #00bfff)`
             }
         ];
 
         healthBars.forEach(bar => {
+            // Получаем реальные значения из playerStats
+            const stats = this.playerStats[bar.key];
+            const current = stats.current;
+            const max = stats.max;
             const res = document.createElement('div');
             res.className = 'res';
             res.style.cssText = `
@@ -480,7 +528,7 @@ class GameUI {
 
             const fill = document.createElement('div');
             fill.className = 'fill';
-            const percentage = (bar.current / bar.max) * 100;
+            const percentage = (current / max) * 100;
             fill.style.cssText = `
                 position: absolute;
                 left: 0;
@@ -493,7 +541,7 @@ class GameUI {
 
             const text = document.createElement('div');
             text.className = 'bar-text';
-            text.textContent = `${bar.label} ${bar.current}/${bar.max}`;
+            text.textContent = `${bar.label} ${current}/${max}`;
             text.style.cssText = `
                 position: relative;
                 z-index: 2;
@@ -509,10 +557,55 @@ class GameUI {
             barContainer.appendChild(text);
             res.appendChild(barContainer);
             resources.appendChild(res);
+
+            // Сохраняем ссылки на элементы для последующего обновления
+            this.healthBarsRefs[bar.key] = {
+                fill: fill,
+                text: text,
+                container: barContainer
+            };
         });
 
         lowerRow.appendChild(resources);
         container.appendChild(lowerRow);
+    }
+
+    // Обновить health bars на основе текущих показателей
+    refreshHealthBars() {
+        if (!this.healthBarsRefs) return;
+
+        const bars = [
+            { key: 'health', gradient: `linear-gradient(90deg, ${GameConfig.colors.danger}, #ff5252)` },
+            { key: 'hunger', gradient: `linear-gradient(90deg, #a816eb, #8a2be2)` },
+            { key: 'energy', gradient: `linear-gradient(90deg, ${GameConfig.colors.energy}, #ffd700)` },
+            { key: 'hydration', gradient: `linear-gradient(90deg, #4fd1ff, #00bfff)` }
+        ];
+
+        bars.forEach(bar => {
+            const ref = this.healthBarsRefs[bar.key];
+            if (!ref) return;
+
+            const stats = this.playerStats[bar.key];
+            const current = stats.current;
+            const max = stats.max;
+            const percentage = (current / max) * 100;
+
+            // Обновляем fill
+            ref.fill.style.width = `${percentage}%`;
+            ref.fill.style.background = bar.gradient;
+
+            // Обновляем текст
+            const label = bar.key.charAt(0).toUpperCase() + bar.key.slice(1);
+            if (bar.key === 'hunger') {
+                ref.text.textContent = `Hunger ${current}/${max}`;
+            } else if (bar.key === 'energy') {
+                ref.text.textContent = `Energy ${current}/${max}`;
+            } else if (bar.key === 'hydration') {
+                ref.text.textContent = `Hydration ${current}/${max}`;
+            } else {
+                ref.text.textContent = `Health ${current}/${max}`;
+            }
+        });
     }
 
     createInventoryGrid(container) {
@@ -710,18 +803,30 @@ class GameUI {
             }
         };
 
+        // Отображаем основные предметы в кнопках
         setSlot('weapon', eq.weapon, '🔫');
-        setSlot('jacket', eq.jacket, '🧥');
+        setSlot('jacket', eq.helmet || eq.vest || eq.jacket, '🧥');
         // аксессуаров может быть несколько, упрощенно отображаем один
-        setSlot('accessory', eq.accessory1 || eq.accessory2, '🎒');
+        setSlot('accessory', eq.backpack || eq.radio || eq.accessory1 || eq.accessory2, '🎒');
+        
+        // Обновляем попапы, если они открыты
+        if (this.currentOpenPopup && this.equipmentPopups[this.currentOpenPopup]) {
+            this.refreshEquipmentPopup(this.currentOpenPopup);
+        }
 
-        // Обновляем статистики
+        // Обновляем статистики - ВАЖНО: пересчитываем каждый раз при вызове
         const stats = this.inventory.getEquipmentStats();
         if (this.statsRefs) {
             if (this.statsRefs.weapon) this.statsRefs.weapon.textContent = `${stats.damage}`;
             if (this.statsRefs.rad) this.statsRefs.rad.textContent = `${stats.radProtection}`;
             if (this.statsRefs.dmg) this.statsRefs.dmg.textContent = `${stats.protection}`;
-            if (this.statsRefs.backpack) this.statsRefs.backpack.textContent = `${this.inventory.slots.length}/${this.inventory.slots.length + (stats.inventorySlots || 0)}`;
+            // Подсчитываем занятые слоты
+            const occupiedSlots = this.inventory.slots.filter(slot => !slot.isEmpty()).length;
+            const baseSlots = this.inventory.slots.length;
+            const maxSlots = baseSlots + (stats.inventorySlots || 0);
+            if (this.statsRefs.backpack) {
+                this.statsRefs.backpack.textContent = `${occupiedSlots}/${maxSlots}`;
+            }
         }
     }
 
@@ -772,13 +877,26 @@ class GameUI {
         };
 
         const onDoubleTap = () => {
-            // Двойной тап — брать/класть 1 предмет
-            if (this.inventoryMechanics.hasSelectedItem()) {
+            // Двойной тап — экипировать предмет, если он экипируемый
+            const slot = this.inventory.slots[slotIndex];
+            if (!slot.isEmpty() && slot.item.isEquippable()) {
+                // Пытаемся экипировать предмет
+                const success = this.inventoryMechanics.equipItem(slotIndex);
+                if (success) {
+                    this.refreshInventoryGrid();
+                    this.refreshEquipmentPanel();
+                    // Обновляем попап, если он открыт
+                    if (this.currentOpenPopup && this.equipmentPopups[this.currentOpenPopup]) {
+                        this.refreshEquipmentPopup(this.currentOpenPopup);
+                    }
+                }
+            } else if (this.inventoryMechanics.hasSelectedItem()) {
                 this.inventoryMechanics.placeOne(slotIndex);
+                this.refreshInventoryGrid();
             } else {
                 this.inventoryMechanics.selectOne(slotIndex);
+                this.refreshInventoryGrid();
             }
-            this.refreshInventoryGrid();
         };
 
         const onLongTap = () => {
@@ -862,5 +980,442 @@ class GameUI {
         slotElement.addEventListener('pointerdown', handlePointerDown);
         slotElement.addEventListener('pointerup', handlePointerUp);
         slotElement.addEventListener('pointercancel', () => { touchStartTime = 0; longTapFired = false; });
+    }
+
+    // Обработчик для открытия попапа при клике на кнопку экипировки
+    attachPopupHandlersToEquipSlot(slotElement, equipKey) {
+        slotElement.style.cursor = 'pointer';
+        
+        // Обработчик клика - открываем попап
+        slotElement.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.openEquipmentPopup(equipKey);
+        });
+
+        // Долгий тап - снять предмет (если есть)
+        let touchStartTime = 0;
+        let longTapFired = false;
+        const longTapThresholdMs = 400;
+
+        const onLongTap = () => {
+            // Определяем какой слот нужно снять в зависимости от категории
+            if (equipKey === 'weapon') {
+                this.inventoryMechanics.unequipItem('weapon');
+            } else if (equipKey === 'jacket') {
+                // Можно снять любой предмет одежды
+                this.inventoryMechanics.unequipItem('helmet');
+            } else if (equipKey === 'accessory') {
+                this.inventoryMechanics.unequipItem('backpack');
+            }
+            this.refreshEquipmentPanel();
+            this.refreshInventoryGrid();
+        };
+
+        const handlePointerDown = () => {
+            touchStartTime = Date.now();
+            longTapFired = false;
+            setTimeout(() => {
+                if (touchStartTime && Date.now() - touchStartTime >= longTapThresholdMs && !longTapFired) {
+                    longTapFired = true;
+                    onLongTap();
+                }
+            }, longTapThresholdMs + 10);
+        };
+
+        const handlePointerUp = () => {
+            const duration = Date.now() - touchStartTime;
+            touchStartTime = 0;
+            if (!longTapFired && duration < longTapThresholdMs) {
+                // Короткий тап открывает попап (обрабатывается через click)
+            }
+        };
+
+        slotElement.addEventListener('pointerdown', handlePointerDown);
+        slotElement.addEventListener('pointerup', handlePointerUp);
+        slotElement.addEventListener('pointercancel', () => { touchStartTime = 0; longTapFired = false; });
+    }
+
+    // Открыть попап экипировки
+    openEquipmentPopup(category) {
+        // Закрываем текущий попап, если открыт другой
+        if (this.currentOpenPopup && this.currentOpenPopup !== category) {
+            this.closeEquipmentPopup(this.currentOpenPopup);
+        }
+
+        // Если тот же попап - закрываем его
+        if (this.currentOpenPopup === category) {
+            this.closeEquipmentPopup(category);
+            return;
+        }
+
+        // Создаем попап, если его еще нет
+        if (!this.equipmentPopups[category]) {
+            this.createEquipmentPopup(category);
+        }
+
+        // Показываем попап
+        const popup = this.equipmentPopups[category];
+        if (popup) {
+            popup.style.display = 'flex';
+            this.currentOpenPopup = category;
+        }
+    }
+
+    // Закрыть попап экипировки
+    closeEquipmentPopup(category) {
+        const popup = this.equipmentPopups[category];
+        if (popup) {
+            popup.style.display = 'none';
+            if (this.currentOpenPopup === category) {
+                this.currentOpenPopup = null;
+            }
+        }
+    }
+
+    // Создать попап для категории экипировки
+    createEquipmentPopup(category) {
+        const popup = document.createElement('div');
+        popup.className = `equipment-popup equipment-popup-${category}`;
+        popup.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(#0d1717, #071010);
+            border: 3px solid ${GameConfig.colors.frame};
+            border-radius: 8px;
+            padding: 20px;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 300px;
+            max-width: 400px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+        `;
+
+        // Заголовок попапа
+        const title = document.createElement('div');
+        title.style.cssText = `
+            font-size: 18px;
+            font-weight: 700;
+            color: ${GameConfig.colors.accent};
+            text-align: center;
+            margin-bottom: 10px;
+            font-family: 'Courier New', monospace;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        `;
+        
+        // Сетка слотов
+        const slotsGrid = document.createElement('div');
+        slotsGrid.style.cssText = `
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        `;
+
+        // Определяем слоты для каждой категории
+        let slotsConfig = [];
+        if (category === 'weapon') {
+            title.textContent = 'Оружие';
+            slotsConfig = [
+                { key: 'weapon', label: 'Оружие', placeholder: '🔫' },
+                { key: 'weapon_barrel', label: 'Дуло', placeholder: '🔧' },
+                { key: 'weapon_sight', label: 'Прицел', placeholder: '🎯' },
+                { key: 'weapon_stock', label: 'Приклад', placeholder: '📐' }
+            ];
+        } else if (category === 'jacket') {
+            title.textContent = 'Одежда';
+            slotsConfig = [
+                { key: 'helmet', label: 'Шапка', placeholder: '🪖' },
+                { key: 'torso', label: 'Торс', placeholder: '👕' },
+                { key: 'vest', label: 'Бронежилет', placeholder: '🦺' },
+                { key: 'pants', label: 'Штаны', placeholder: '👖' },
+                { key: 'boots', label: 'Сапоги', placeholder: '👢' }
+            ];
+            slotsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        } else if (category === 'accessory') {
+            title.textContent = 'Рюкзак';
+            slotsConfig = [
+                { key: 'backpack', label: 'Рюкзак', placeholder: '🎒' },
+                { key: 'pouches', label: 'Подсумки', placeholder: '💼' },
+                { key: 'radio', label: 'Радио', placeholder: '📻' }
+            ];
+        }
+
+        // Создаем слоты
+        slotsConfig.forEach(({ key, label, placeholder }) => {
+            const slotContainer = document.createElement('div');
+            slotContainer.style.cssText = `
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 5px;
+            `;
+
+            const labelEl = document.createElement('div');
+            labelEl.textContent = label;
+            labelEl.style.cssText = `
+                font-size: 11px;
+                color: ${GameConfig.colors.muted};
+                font-family: 'Courier New', monospace;
+            `;
+
+            const slot = document.createElement('div');
+            slot.className = 'equipment-popup-slot';
+            slot.dataset.equipSlot = key;
+            slot.style.cssText = `
+                width: 60px;
+                height: 60px;
+                border: 2px solid rgba(124,220,200,0.18);
+                background: ${GameConfig.colors.slot};
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 20px;
+                color: ${GameConfig.colors.muted};
+                border-radius: 6px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+            `;
+
+            // Показываем предмет, если он экипирован
+            const item = this.inventory.equipment[key];
+            if (item) {
+                slot.textContent = item.icon;
+                slot.style.borderColor = item.getRarityColor();
+            } else {
+                slot.textContent = placeholder;
+            }
+
+            // Обработчик для экипировки предмета (двойной клик)
+            let clickTimeout = null;
+            slot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (clickTimeout) {
+                    clearTimeout(clickTimeout);
+                    clickTimeout = null;
+                    // Двойной клик - экипировать предмет из инвентаря
+                    this.equipItemToSlotFromInventory(key);
+                } else {
+                    clickTimeout = setTimeout(() => {
+                        clickTimeout = null;
+                        // Одинарный клик - снять предмет, если есть
+                        if (item) {
+                            this.inventoryMechanics.unequipItem(key);
+                            this.refreshEquipmentPanel();
+                            this.refreshInventoryGrid();
+                            this.refreshEquipmentPopup(category);
+                        }
+                    }, 300);
+                }
+            });
+
+            slotContainer.appendChild(labelEl);
+            slotContainer.appendChild(slot);
+            slotsGrid.appendChild(slotContainer);
+        });
+
+        // Кнопка закрытия
+        const closeBtn = document.createElement('div');
+        closeBtn.textContent = '✕';
+        closeBtn.style.cssText = `
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: ${GameConfig.colors.muted};
+            font-size: 18px;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+        `;
+        closeBtn.addEventListener('mouseenter', () => {
+            closeBtn.style.background = 'rgba(255,255,255,0.1)';
+            closeBtn.style.color = GameConfig.colors.accent;
+        });
+        closeBtn.addEventListener('mouseleave', () => {
+            closeBtn.style.background = 'transparent';
+            closeBtn.style.color = GameConfig.colors.muted;
+        });
+        closeBtn.addEventListener('click', () => {
+            this.closeEquipmentPopup(category);
+        });
+
+        popup.appendChild(closeBtn);
+        popup.appendChild(title);
+        popup.appendChild(slotsGrid);
+
+        // Закрытие при клике вне попапа
+        popup.addEventListener('click', (e) => {
+            if (e.target === popup) {
+                this.closeEquipmentPopup(category);
+            }
+        });
+
+        this.uiLayer.appendChild(popup);
+        this.equipmentPopups[category] = popup;
+    }
+
+    // Экипировать предмет из инвентаря в слот попапа
+    equipItemToSlotFromInventory(targetSlot) {
+        // Ищем первый подходящий предмет в инвентаре
+        for (let i = 0; i < this.inventory.slots.length; i++) {
+            const slot = this.inventory.slots[i];
+            if (!slot.isEmpty() && slot.item.isEquippable()) {
+                // Проверяем, подходит ли предмет для этого слота
+                if (this.canEquipToSlot(slot.item, targetSlot)) {
+                    // Если предмет уже экипирован в другой слот, сначала снимаем его
+                    const currentEquipSlot = slot.item.getEquipSlot();
+                    if (currentEquipSlot && this.inventory.equipment[currentEquipSlot] === slot.item) {
+                        this.inventoryMechanics.unequipItem(currentEquipSlot);
+                    }
+                    
+                    // Экипируем предмет - он сам определит правильный слот через getEquipSlot()
+                    // Но если нужен конкретный слот, нужно напрямую экипировать
+                    if (targetSlot === slot.item.getEquipSlot() || this.canEquipToSlot(slot.item, targetSlot)) {
+                        // Используем прямой метод экипировки в нужный слот
+                        const success = this.equipItemDirectlyToSlot(i, targetSlot);
+                        if (success) {
+                            this.refreshEquipmentPanel();
+                            this.refreshInventoryGrid();
+                            // Обновляем попап, если он открыт
+                            if (this.currentOpenPopup && this.equipmentPopups[this.currentOpenPopup]) {
+                                this.refreshEquipmentPopup(this.currentOpenPopup);
+                            }
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // Экипировать предмет напрямую в указанный слот
+    equipItemDirectlyToSlot(slotIndex, targetEquipSlot) {
+        const slot = this.inventory.slots[slotIndex];
+        if (slot.isEmpty() || !slot.item.isEquippable()) return false;
+
+        // Сохраняем ссылку на предмет до удаления
+        const itemToEquip = slot.item;
+
+        // Проверяем, подходит ли предмет для этого слота
+        if (!this.canEquipToSlot(itemToEquip, targetEquipSlot)) {
+            return false;
+        }
+
+        // Снимаем текущую экипировку в целевом слоте (если есть место в инвентаре)
+        if (this.inventory.equipment[targetEquipSlot]) {
+            const prevItem = this.inventory.equipment[targetEquipSlot];
+            if (!this.inventory.addItem(prevItem, 1)) {
+                return false; // нет места вернуть старый предмет
+            }
+            this.inventory.equipment[targetEquipSlot] = null;
+        }
+
+        // Экипируем новый предмет
+        this.inventory.equipment[targetEquipSlot] = itemToEquip;
+        slot.removeItem(1);
+
+        // Уведомляем UI об изменении
+        if (this.inventoryMechanics.onInventoryChange) {
+            this.inventoryMechanics.onInventoryChange('equip', slotIndex, itemToEquip);
+        }
+
+        return true;
+    }
+
+    // Проверить, можно ли экипировать предмет в слот
+    canEquipToSlot(item, targetSlot) {
+        // Получаем рекомендуемый слот для предмета
+        const itemEquipSlot = item.getEquipSlot();
+        
+        // Прямое совпадение
+        if (itemEquipSlot === targetSlot) {
+            return true;
+        }
+        
+        // Специальные проверки для разных категорий
+        // Оружие и обвесы
+        if (targetSlot === 'weapon' && item.type === 'weapon') {
+            return true;
+        }
+        if (targetSlot.startsWith('weapon_') && item.type === 'weapon') {
+            // Обвесы оружия - пока разрешаем любому оружию
+            return true;
+        }
+        
+        // Одежда
+        if (targetSlot === 'helmet' && item.subType === 'helmet') {
+            return true;
+        }
+        if (targetSlot === 'vest' && item.subType === 'vest') {
+            return true;
+        }
+        if (targetSlot === 'pants' && item.subType === 'pants') {
+            return true;
+        }
+        if (targetSlot === 'boots' && item.subType === 'boots') {
+            return true;
+        }
+        if (targetSlot === 'torso' && (item.subType === 'jacket' || item.subType === 'vest')) {
+            return true;
+        }
+        
+        // Аксессуары
+        if (targetSlot === 'backpack' && item.subType === 'backpack') {
+            return true;
+        }
+        if (targetSlot === 'radio' && item.subType === 'radio') {
+            return true;
+        }
+        if (targetSlot === 'pouches' && item.subType === 'pouch') {
+            return true;
+        }
+        
+        return false;
+    }
+
+    // Обновить popup экипировки
+    refreshEquipmentPopup(category) {
+        const popup = this.equipmentPopups[category];
+        if (!popup) return;
+
+        // Обновляем все слоты в popup
+        const slots = popup.querySelectorAll('.equipment-popup-slot');
+        slots.forEach(slotEl => {
+            const slotKey = slotEl.dataset.equipSlot;
+            const item = this.inventory.equipment[slotKey];
+            
+            if (item) {
+                slotEl.textContent = item.icon;
+                slotEl.style.borderColor = item.getRarityColor();
+            } else {
+                // Восстанавливаем placeholder
+                const label = slotEl.parentElement.querySelector('div').textContent;
+                let placeholder = '📦';
+                if (label === 'Оружие') placeholder = '🔫';
+                else if (label === 'Дуло') placeholder = '🔧';
+                else if (label === 'Прицел') placeholder = '🎯';
+                else if (label === 'Приклад') placeholder = '📐';
+                else if (label === 'Шапка') placeholder = '🪖';
+                else if (label === 'Торс') placeholder = '👕';
+                else if (label === 'Бронежилет') placeholder = '🦺';
+                else if (label === 'Штаны') placeholder = '👖';
+                else if (label === 'Сапоги') placeholder = '👢';
+                else if (label === 'Рюкзак') placeholder = '🎒';
+                else if (label === 'Подсумки') placeholder = '💼';
+                else if (label === 'Радио') placeholder = '📻';
+                
+                slotEl.textContent = placeholder;
+                slotEl.style.borderColor = 'rgba(124,220,200,0.18)';
+            }
+        });
     }
 }
